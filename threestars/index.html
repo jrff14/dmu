@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  スリースターズ トレーナー 3D
+  Based on "混沌の終末トレーナー 3D" (https://github.com/motunikomi216/kefkaP5ekusa_sim)
+  Copyright (c) 2026 motunikomi216 — MIT License (see LICENSE)
+-->
+<title>スリースターズ トレーナー 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root{
+  --bg:#0d0b14; --panel:rgba(22,18,34,.86); --line:#3a3052; --fg:#ece6f5; --muted:#a59cb8;
+  --flare:#ff8a3d; --tele:#ff5470; --safe:#5fd3a8; --violet:#9b7bff;
+  --display:"Shippori Mincho B1","Hiragino Mincho ProN",serif;
+  --body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hidden}
+body{font-family:var(--body);line-height:1.5;user-select:none}
+#view{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%;cursor:grab}
+#view canvas.drag{cursor:none}
+.hud{position:fixed;pointer-events:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;pointer-events:auto;backdrop-filter:blur(4px)}
+.tl{top:calc(14px + env(safe-area-inset-top,0px));left:calc(14px + env(safe-area-inset-left,0px));max-width:300px}
+.tl h1{font-family:var(--display);font-weight:800;font-size:1.25rem;margin:0;letter-spacing:.04em}
+kbd{font-family:var(--mono);font-size:.72rem;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--fg)}
+.tr{top:calc(14px + env(safe-area-inset-top,0px));right:calc(14px + env(safe-area-inset-right,0px));display:grid;gap:10px;justify-items:end}
+.settings{width:250px}
+.settings .inner{display:grid;gap:8px;margin-top:8px}
+.help .inner{display:grid;gap:4px;margin-top:8px}
+summary.fold{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:.85rem}
+summary.fold::-webkit-details-marker{display:none}
+summary.fold::before{content:"▸";color:var(--muted);font-size:.8rem;transition:transform .15s}
+details[open]>summary.fold::before{transform:rotate(90deg)}
+@media (prefers-reduced-motion: reduce){summary.fold::before{transition:none}}
+label.row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.85rem}
+input[type=checkbox]{accent-color:var(--flare);width:16px;height:16px}
+input[type=range]{accent-color:var(--flare);width:110px}
+select{font:inherit;font-size:.85rem;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:2px 4px}
+#mini{width:150px;height:150px;border-radius:50%;border:1px solid var(--line);background:rgba(13,11,20,.8);pointer-events:none}
+.compass{top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:320px;height:28px;overflow:hidden;border-bottom:1px solid var(--line);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent)}
+.compass .strip{position:absolute;top:0;left:0;height:100%;font-family:var(--mono);font-size:.85rem;white-space:nowrap}
+.compass span{position:absolute;top:4px;transform:translateX(-50%);color:var(--muted)}
+.compass span.n{color:var(--tele);font-weight:700}
+.compass::after{content:"";position:absolute;left:50%;bottom:0;width:2px;height:8px;background:var(--fg);transform:translateX(-50%)}
+/* debuff badges that follow the player's feet */
+.feet{left:0;top:0;display:flex;gap:4px;white-space:nowrap;will-change:transform}
+.db{display:flex;align-items:center;gap:4px;background:rgba(22,18,34,.82);border:1px solid var(--line);border-radius:999px;padding:2px 8px 2px 2px;font-family:var(--mono);font-size:.78rem;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000}
+.db i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;font-style:normal;font-family:var(--body);font-size:.72rem;color:#14101c;background:var(--c,#888)}
+.db.none{padding:2px 8px;color:var(--muted);font-family:var(--body)}
+.casts{top:30%;left:50%;transform:translateX(-50%);display:grid;gap:10px;width:300px}
+.cast{display:grid;gap:3px}
+.cast b{font-size:.95rem;text-shadow:0 1px 3px #000}
+.cast i{display:block;height:8px;background:#2a2340;border-radius:4px;overflow:hidden}
+.cast i::before{content:"";display:block;height:100%;width:var(--p,0%);background:var(--flare)}
+.bl{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(14px + env(safe-area-inset-left,0px));font-family:var(--mono);font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.bc{bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);text-align:center;display:grid;gap:8px;justify-items:center;min-width:280px;max-width:min(520px,calc(100vw - 32px))}
+.bc h2{font-family:var(--display);margin:0;font-size:1.3rem}
+.bc p{margin:0;color:var(--muted);font-size:.85rem;white-space:pre-line}
+button{font:inherit;font-weight:700;border:1px solid var(--flare);background:var(--flare);color:#1a0f06;border-radius:8px;padding:6px 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.br{bottom:calc(14px + env(safe-area-inset-bottom,0px));right:calc(14px + env(safe-area-inset-right,0px));width:300px;font-size:.85rem;max-height:calc(100vh - 120px);overflow-y:auto}
+.br summary{cursor:pointer;font-weight:700}
+.tunegrid{display:grid;grid-template-columns:1fr 70px auto;gap:6px 8px;align-items:center;margin-top:10px}
+.tunegrid input{font:inherit;font-family:var(--mono);font-size:.82rem;width:100%;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:2px 6px;user-select:text}
+.tunegrid span{color:var(--muted);font-size:.78rem}
+.tunegrid h4{grid-column:1/-1;margin:6px 0 0;font-size:.72rem;letter-spacing:.14em;color:var(--muted);font-weight:500}
+.derived{margin:8px 0 0;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums;white-space:pre-line}
+.tunebtns{display:flex;gap:8px;margin-top:8px}
+button.ghost{background:transparent;color:var(--fg);border-color:var(--line);font-size:.8rem;padding:4px 10px}
+.camset{width:250px;font-size:.85rem;display:grid;gap:8px;max-height:calc(100vh - 360px);overflow-y:auto}
+.camset summary{cursor:pointer;font-weight:700}
+.camset h4{margin:4px 0 0;font-size:.72rem;letter-spacing:.14em;color:var(--muted);font-weight:500}
+.camgrid{display:grid;grid-template-columns:auto minmax(0,1fr) 54px;gap:6px 8px;align-items:center;font-size:.8rem}
+.camgrid input[type=range]{width:100%}
+.camgrid output{font-family:var(--mono);font-size:.75rem;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.slots{margin-top:10px;font-size:.85rem}
+.slotsTitle{margin:0;font-size:.72rem;letter-spacing:.14em;color:var(--muted);font-weight:500}
+#slotList{display:grid;gap:6px;margin-top:8px}
+.slot{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.slot b{font-family:var(--mono);font-size:.8rem;min-width:52px}
+.slot span{color:var(--muted);font-size:.75rem;font-variant-numeric:tabular-nums;flex:1;min-width:0}
+.slot button{font-size:.75rem;padding:2px 8px}
+.slot button.warn{border-color:var(--tele);color:var(--tele)}
+.help{bottom:calc(40px + env(safe-area-inset-bottom,0px));left:calc(14px + env(safe-area-inset-left,0px));width:300px;max-width:300px;max-height:calc(100vh - 380px);overflow-y:auto}
+.help p{margin:0 0 6px;font-size:.8rem;color:var(--muted)}
+.help .notice{margin:4px 0 0;padding-top:6px;border-top:1px solid var(--line);font-size:.66rem;line-height:1.45;color:var(--muted)}
+.help .notice summary{cursor:pointer;font-size:.72rem}
+.help .notice p{margin:4px 0 0;font-size:.66rem;opacity:.85}
+.fps{top:calc(92px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:.8rem;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-variant-numeric:tabular-nums}
+.lite .panel{backdrop-filter:none;background:rgba(22,18,34,.96)}
+[hidden]{display:none!important}
+#loadErr{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+
+<div id="view"></div>
+
+<div class="hud compass" id="compass"><div class="strip" id="strip"></div></div>
+<div class="hud feet" id="feet" hidden></div>
+
+<details class="hud panel tl" id="pnlSave" data-fold open>
+  <summary class="fold"><h1>スリースターズ 3D</h1></summary>
+  <div class="slots">
+    <h3 class="slotsTitle">設定の保存</h3>
+    <div id="slotList"></div>
+    <p class="derived" id="slotMsg">ギミック調整・カメラ・マーカー・自機・ボス・表示設定をまとめて保存します。</p>
+  </div>
+</details>
+
+<details class="hud panel help" id="pnlHelp" data-fold open>
+  <summary class="fold"><b>操作・注意事項</b></summary>
+  <div class="inner">
+  <h3 class="slotsTitle">ルール</h3>
+  <p>スリースターズの詠唱完了で9か所に塔が出て、「炎・雷・氷の耐性低下（20秒）」か「デバフなし（無職）」が付きます。塔は4本ずつ3回光ります。光った塔のどれかに入り、耐性低下が残っている属性の塔は避けてください。塔を踏むとその属性の耐性低下（20秒）が新たに付きます。最初のデバフは3回目の塔の直前に切れます。足元に残りのデバフと秒数が出ます。1回目と3回目はカタストロフも来ます。ボスが風をまとっていればドーナツ（塔の中心より外が範囲）、土をまとっていれば円（塔の中心より内が範囲）です。</p>
+  <h3 class="slotsTitle">操作（キーボード・マウス）</h3>
+  <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動（スタンダード）・右ドラッグ でカメラ回転・ホイール でズーム・左右同時押し で前進・<kbd>Space</kbd> 開始・<kbd>Esc</kbd> 中断</p>
+  <h3 class="slotsTitle">操作（コントローラー）</h3>
+  <p>左スティック 移動・右スティック カメラ・十字キー上下 ズーム・×/A または OPTIONS/START で開始。接続後、ボタンを一度押すと認識されます</p>
+  <details class="notice"><summary>注意事項・クレジット</summary><p>非公式のファンメイド練習ツールです。株式会社スクウェア・エニックスおよびファイナルファンタジーXIVの公式とは関係ありません。ブラウザ上だけで動作し、ゲーム本体には一切接続・干渉しません。塔の位置・大きさ・タイミングなどは推定値で、本番と完全には一致しません。光の点滅や画面の揺れがあります（揺れは設定でオフにできます）。<br>「混沌の終末トレーナー 3D」（© 2026 motunikomi216、MIT License）のソースコードをもとに作成しています。<br>FINAL FANTASY XIV © SQUARE ENIX</p></details>
+  </div>
+</details>
+
+<div class="hud tr">
+  <details class="panel settings" id="pnlSettings" data-fold open>
+    <summary class="fold"><b>設定</b></summary>
+    <div class="inner">
+    <label class="row" for="optDebuff">自分のデバフ
+      <select id="optDebuff"><option value="random" selected>ランダム</option><option value="fire">炎耐性低下</option><option value="thunder">雷耐性低下</option><option value="ice">氷耐性低下</option><option value="none">なし（無職）</option></select>
+    </label>
+    <label class="row" for="optQuality">画質
+      <select id="optQuality"><option value="high" selected>高画質</option><option value="lite">軽量</option></select>
+    </label>
+    <label class="row" for="optFps">FPS表示 <input id="optFps" type="checkbox"></label>
+    <label class="row" for="sens">カメラ感度 <input id="sens" type="range" min="0.3" max="2" step="0.1" value="1"></label>
+    <label class="row" for="padSens">パッドのカメラ感度 <input id="padSens" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
+    <label class="row" for="padInvert">パッドの上下を反転 <input id="padInvert" type="checkbox"></label>
+    <label class="row" for="optSound">効果音 <input id="optSound" type="checkbox" checked></label>
+    <label class="row" for="soundVol">音量 <input id="soundVol" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+    <label class="row" for="optShake">着弾で画面を揺らす <input id="optShake" type="checkbox" checked></label>
+    <label class="row" for="shakePow">揺れの強さ <input id="shakePow" type="range" min="0.1" max="2" step="0.05" value="1"></label>
+    <label class="row" for="optCompass">方角バー <input id="optCompass" type="checkbox" checked></label>
+    <label class="row" for="optMini">ミニマップ <input id="optMini" type="checkbox" checked></label>
+    <label class="row" for="optSlots">待機中も塔（9か所）を表示 <input id="optSlots" type="checkbox" checked></label>
+    <label class="row" for="optHint">カタストロフの範囲を表示（ヒント） <input id="optHint" type="checkbox"></label>
+    <label class="row" for="optAuraName">風／土を文字でも表示 <input id="optAuraName" type="checkbox"></label>
+    <label class="row" for="optNofail">ミスしても続行 <input id="optNofail" type="checkbox"></label>
+    </div>
+  </details>
+  <details class="panel camset" id="camPanel">
+    <summary>カメラ・マーカー・自機・ボス調整</summary>
+    <h4>初期カメラ</h4>
+    <div class="camgrid">
+      <label for="iHead">向き</label><input id="iHead" type="range" min="0" max="359" step="1"><output id="iHeadv"></output>
+      <label for="iPitch">見下ろし角</label><input id="iPitch" type="range" min="-8" max="77" step="1"><output id="iPitchv"></output>
+      <label for="iDist">距離</label><input id="iDist" type="range" min="1" max="60" step="0.5"><output id="iDistv"></output>
+    </div>
+    <div class="tunebtns"><button type="button" class="ghost" id="camGrab">今の視点を初期位置に</button><button type="button" class="ghost" id="camHome">初期位置へ</button></div>
+    <h4>カメラ</h4>
+    <div class="camgrid">
+      <label for="cH">注視点の高さ</label><input id="cH" type="range" min="0" max="5" step="0.1"><output id="cHv"></output>
+      <label for="cSide">左右のずらし</label><input id="cSide" type="range" min="-4" max="4" step="0.1"><output id="cSidev"></output>
+      <label for="cFov">視野角</label><input id="cFov" type="range" min="30" max="100" step="1"><output id="cFovv"></output>
+      <label for="cDist">現在の距離</label><input id="cDist" type="range" min="2" max="60" step="0.5"><output id="cDistv"></output>
+      <label for="zMin">ズーム最接近</label><input id="zMin" type="range" min="1" max="20" step="0.5"><output id="zMinv"></output>
+      <label for="zMax">ズーム最遠</label><input id="zMax" type="range" min="8" max="60" step="1"><output id="zMaxv"></output>
+      <label for="zStep">ホイール1段の量</label><input id="zStep" type="range" min="2" max="30" step="1"><output id="zStepv"></output>
+    </div>
+    <h4>マーカー</h4>
+    <div class="camgrid">
+      <label for="mR">配置の半径</label><input id="mR" type="range" min="2" max="25" step="0.1"><output id="mRv"></output>
+      <label for="mS">大きさ</label><input id="mS" type="range" min="0.4" max="3" step="0.05"><output id="mSv"></output>
+    </div>
+    <h4>自機</h4>
+    <div class="camgrid">
+      <label for="pS">大きさ</label><input id="pS" type="range" min="0.3" max="4" step="0.05"><output id="pSv"></output>
+      <label for="pV">移動速度</label><input id="pV" type="range" min="1" max="15" step="0.1"><output id="pVv"></output>
+    </div>
+    <h4>ボス</h4>
+    <div class="camgrid">
+      <label for="bS">大きさ</label><input id="bS" type="range" min="0.2" max="4" step="0.05"><output id="bSv"></output>
+      <label for="bH">浮いている高さ</label><input id="bH" type="range" min="0" max="20" step="0.5"><output id="bHv"></output>
+      <label for="bHit">タゲットサークル</label><input id="bHit" type="range" min="1" max="12" step="0.1"><output id="bHitv"></output>
+    </div>
+    <div class="tunebtns"><button type="button" class="ghost" id="camReset">初期値に戻す</button><button type="button" class="ghost" id="camCopy">数値をコピー</button></div>
+  </details>
+  <canvas id="mini" width="300" height="300" aria-label="ミニマップ"></canvas>
+</div>
+
+<div class="hud casts" id="casts"></div>
+<div class="hud fps" id="fps" hidden>-- FPS</div>
+<div class="hud bl" id="info"></div>
+
+<details class="hud panel br" id="tune">
+  <summary>ギミック調整</summary>
+  <div class="tunegrid">
+    <h4>大きさ</h4>
+    <label for="aR">ステージの半径</label><input id="aR" type="number" step="0.5" min="8" max="40"><span>y</span>
+    <label for="tRing">塔の配置半径（中心→塔の中心）</label><input id="tRing" type="number" step="0.1" min="1" max="35"><span>y</span>
+    <label for="tTowR">塔の半径</label><input id="tTowR" type="number" step="0.1" min="0.5" max="10"><span>y</span>
+    <label for="tCatOff">カタストロフ境界のずれ（塔の中心から、＋で外側）</label><input id="tCatOff" type="number" step="0.1" min="-10" max="10"><span>y</span>
+    <h4>タイミング</h4>
+    <label for="tCast">スリースターズの詠唱</label><input id="tCast" type="number" step="0.1" min="0" max="15"><span>秒</span>
+    <label for="tLight">塔の出現（詠唱完了）→1回目の塔が光る</label><input id="tLight" type="number" step="0.1" min="0" max="15"><span>秒</span>
+    <label for="tTower">塔が光る→塔踏み確定</label><input id="tTower" type="number" step="0.1" min="0.5" max="30"><span>秒</span>
+    <label for="tNext">塔踏み確定→次の塔が光る</label><input id="tNext" type="number" step="0.1" min="0" max="15"><span>秒</span>
+    <label for="tCat">カタストロフの詠唱</label><input id="tCat" type="number" step="0.1" min="0.5" max="15"><span>秒</span>
+    <label for="tCatAt">カタストロフ着弾のずれ（塔踏み確定から、＋で後）</label><input id="tCatAt" type="number" step="0.1" min="-10" max="10"><span>秒</span>
+    <label for="tDebuff">最初のデバフの効果時間（塔の出現から）</label><input id="tDebuff" type="number" step="0.5" min="1" max="60"><span>秒</span>
+    <label for="tSoak">塔を踏んで付くデバフの効果時間</label><input id="tSoak" type="number" step="0.5" min="1" max="60"><span>秒</span>
+  </div>
+  <p class="derived" id="derived"></p>
+  <div class="tunebtns">
+    <button type="button" class="ghost" id="tReset">初期値に戻す</button>
+    <button type="button" class="ghost" id="tCopy">数値をコピー</button>
+  </div>
+  <p class="derived">変更は次の開始から反映されます（大きさはすぐ反映）。</p>
+</details>
+
+<div class="hud panel bc" id="msg">
+  <h2 id="msgTitle">フィールド</h2>
+  <p id="msgText">自由に動いて操作に慣れてください。数値は仮のもので、右下の「ギミック調整」で変えられます。</p>
+  <button id="startBtn" type="button">開始（Space）</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<div id="loadErr"><p>3D描画ライブラリを読み込めませんでした。ページを再読み込みしてください。</p></div>');return;}
+const $=id=>document.getElementById(id);
+const SK='ts3d'; // localStorage key prefix
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(SK+k);return v===null?d:JSON.parse(v);}catch(e){return d;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(SK+k,JSON.stringify(v));return true;}catch(e){return false;}};
+
+// ---------- world constants (1 unit = 1 yalm, north = -Z, east = +X) ----------
+const BOSS_HIT=5, PLAYER_R=0.5, R2=Math.SQRT1_2;
+const ELEM={
+  fire:   {name:'炎',color:0xff5a3c,css:'#ff6a4a'},
+  thunder:{name:'雷',color:0xffd23c,css:'#ffd84a'},
+  ice:    {name:'氷',color:0x5fd8ff,css:'#6ee0ff'},
+};
+const ELEM_KEYS=Object.keys(ELEM);
+// 9 tower spots, 40° apart, bearing measured clockwise from north (A).
+// lightning: right of A, 2, B / ice: 3, C, 4 / fire: D, 1, left of A
+const SLOTS=[...Array(9)].map((_,i)=>({deg:20+40*i, el:i<3?'thunder':i<6?'ice':'fire'}));
+const slotXZ=(s,r)=>{const b=s.deg*Math.PI/180; return [Math.sin(b)*r,-Math.cos(b)*r];};
+
+// timeline (from cast end): towers appear (debuff 20s) -> +3s first set lights -> +6s soak & catastrophe, next set lights
+// -> +6s soak, next set lights -> +6s soak & catastrophe. The first debuff runs out just before the last soak.
+// Soaking a tower gives a 20s resistance-down of that tower's element.
+const TUNE_DEFAULT={aR:20,tRing:9,tTowR:3,tCatOff:0,tCast:5,tLight:3,tTower:6,tNext:0,tCat:5,tCatAt:0,tDebuff:20,tSoak:20};
+const TUNE_LABEL={aR:['ステージ半径','y'],tRing:['塔の配置半径','y'],tTowR:['塔の半径','y'],tCatOff:['カタストロフ境界のずれ','y'],tCast:['スリースターズ詠唱','秒'],tLight:['塔の出現→1回目が光る','秒'],tTower:['塔が光る→踏み確定','秒'],tNext:['踏み確定→次の塔が光る','秒'],tCat:['カタストロフ詠唱','秒'],tCatAt:['カタストロフ着弾のずれ','秒'],tDebuff:['最初のデバフ','秒'],tSoak:['塔踏みデバフ','秒']};
+const TUNE_IDS=Object.keys(TUNE_DEFAULT);
+let tune={...TUNE_DEFAULT};
+{const s=lsGet('Tune2',null); if(s) for(const k of TUNE_IDS) if(typeof s[k]==='number') tune[k]=s[k];}
+let ARENA_R=tune.aR;
+
+// ---------- renderer / scene ----------
+const view=$('view');
+let initLite=false; {const o=lsGet('Opts',null); initLite=!!(o&&o.optQuality==='lite');}
+const renderer=new THREE.WebGLRenderer({antialias:!initLite});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+renderer.shadowMap.enabled=true;
+view.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0d0b14);
+scene.fog=new THREE.Fog(0x0d0b14,55,130);
+const camera=new THREE.PerspectiveCamera(50,1,0.1,300);
+
+scene.add(new THREE.HemisphereLight(0x9b8cff,0x1a1020,0.75));
+const sun=new THREE.DirectionalLight(0xfff0e0,0.9);
+sun.position.set(-15,30,10); sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30});
+scene.add(sun);
+
+function floorTexture(){
+  const c=document.createElement('canvas'); c.width=c.height=1024; const g=c.getContext('2d');
+  const grd=g.createRadialGradient(512,512,0,512,512,512); grd.addColorStop(0,'#5a4a44'); grd.addColorStop(1,'#3d322e');
+  g.fillStyle=grd; g.fillRect(0,0,1024,1024);
+  // stone slabs: concentric rings + radial seams
+  g.strokeStyle='rgba(20,14,12,.45)'; g.lineWidth=3;
+  for(const r of [140,260,380,470]){g.beginPath();g.arc(512,512,r,0,Math.PI*2);g.stroke();}
+  for(let i=0;i<24;i++){const a=i/24*Math.PI*2;g.beginPath();g.moveTo(512+Math.cos(a)*140,512+Math.sin(a)*140);g.lineTo(512+Math.cos(a)*508,512+Math.sin(a)*508);g.stroke();}
+  // N-S / E-W guide lines
+  g.strokeStyle='rgba(214,170,110,.35)'; g.lineWidth=4;
+  g.beginPath();g.moveTo(512,4);g.lineTo(512,1020);g.moveTo(4,512);g.lineTo(1020,512);g.stroke();
+  g.strokeStyle='rgba(214,170,110,.55)';g.lineWidth=6;g.beginPath();g.arc(512,512,508,0,Math.PI*2);g.stroke();
+  const tx=new THREE.CanvasTexture(c); tx.anisotropy=4; return tx;
+}
+const floor=new THREE.Mesh(new THREE.CircleGeometry(ARENA_R,96),new THREE.MeshStandardMaterial({map:floorTexture(),roughness:.85,metalness:.1}));
+floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
+const rim=new THREE.Mesh(new THREE.CylinderGeometry(ARENA_R,ARENA_R*0.92,3,96,1,true),new THREE.MeshStandardMaterial({color:0x2e2420,side:THREE.DoubleSide,roughness:.9}));
+rim.position.y=-1.5; scene.add(rim);
+const edgeGlow=new THREE.Mesh(new THREE.TorusGeometry(ARENA_R,0.08,8,160),new THREE.MeshBasicMaterial({color:0xd6aa6e}));
+edgeGlow.rotation.x=Math.PI/2; edgeGlow.position.y=0.03; scene.add(edgeGlow);
+{const geo=new THREE.OctahedronGeometry(1,0), mat=new THREE.MeshStandardMaterial({color:0x3a2d5a,roughness:1,flatShading:true});
+ for(let i=0;i<40;i++){const m=new THREE.Mesh(geo,mat);const a=Math.random()*Math.PI*2, r=45+Math.random()*40;
+  m.position.set(Math.cos(a)*r,-12+Math.random()*30,Math.sin(a)*r); m.scale.setScalar(1+Math.random()*3); m.rotation.set(Math.random()*3,Math.random()*3,0); scene.add(m);}}
+
+// waymarks: A N, B E, C S, D W, 1 NW, 2 NE, 3 SE, 4 SW
+function labelTex(text,color,size=84){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  g.font=`700 ${size}px "JetBrains Mono","Zen Kaku Gothic New", monospace`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=color;g.shadowColor=color;g.shadowBlur=16;g.fillText(text,64,70);return new THREE.CanvasTexture(c);}
+const WM=[['A',0,-1,'#ff6b6b',true],['B',1,0,'#ffd166',true],['C',0,1,'#6ec6ff',true],['D',-1,0,'#c58bff',true],
+          ['1',-R2,-R2,'#ff6b6b',false],['2',R2,-R2,'#ffd166',false],['3',R2,R2,'#6ec6ff',false],['4',-R2,R2,'#c58bff',false]];
+const markerGroups=[];
+for(const [t,x,z,col,round] of WM){
+  const g=new THREE.Group(), c=new THREE.Color(col);
+  const geo= round? new THREE.RingGeometry(1.1,1.35,40) : new THREE.RingGeometry(1.15,1.4,4,1,Math.PI/4);
+  const ring=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2; ring.position.y=0.04; g.add(ring);
+  const fill=new THREE.Mesh(round?new THREE.CircleGeometry(1.1,40):new THREE.CircleGeometry(1.15,4,Math.PI/4),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.18}));
+  fill.rotation.x=-Math.PI/2; fill.position.y=0.035; g.add(fill);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTex(t,col),transparent:true,depthWrite:false}));
+  sp.position.y=1.6; sp.scale.set(1.8,1.8,1); g.add(sp);
+  g.userData={x,z}; scene.add(g); markerGroups.push(g);
+}
+let markerR=14;
+function placeMarkers(r,s){ markerR=r; for(const g of markerGroups){ g.position.set(g.userData.x*r,0,g.userData.z*r); g.scale.set(s,s,s); } }
+
+// boss placeholder + target circle + elemental auras (wind = donut, earth = circle)
+const boss=new THREE.Group();
+const bossMat=new THREE.MeshStandardMaterial({color:0x6b4fd1,emissive:0x2a1670,roughness:.4,metalness:.3,flatShading:true});
+{const body=new THREE.Mesh(new THREE.OctahedronGeometry(2,0),bossMat);
+ const mon=new THREE.Group(); mon.position.y=5; boss.add(mon);
+ body.scale.set(1,1.8,1); body.castShadow=true; mon.add(body);
+ const halo=new THREE.Mesh(new THREE.TorusGeometry(3.2,0.12,8,64),new THREE.MeshBasicMaterial({color:0xffd27a}));
+ halo.rotation.x=Math.PI/2.3; mon.add(halo); boss.userData={body,halo,mon};
+ const tc=new THREE.Mesh(new THREE.RingGeometry(BOSS_HIT-0.12,BOSS_HIT,96),new THREE.MeshBasicMaterial({color:0x9b7bff,transparent:true,opacity:.6,side:THREE.DoubleSide}));
+ tc.rotation.x=-Math.PI/2; tc.position.y=0.05; boss.add(tc); boss.userData.tc=tc;
+ const front=new THREE.Mesh(new THREE.CircleGeometry(0.5,3),new THREE.MeshBasicMaterial({color:0x9b7bff}));
+ front.rotation.x=-Math.PI/2; front.rotation.z=Math.PI/2; front.position.set(0,0.05,-(BOSS_HIT+0.4)); boss.add(front); boss.userData.front=front;}
+const AURA={wind:new THREE.Group(), earth:new THREE.Group()};
+{// wind: spinning green rings + leaves streaming around
+ const w=AURA.wind;
+ for(let i=0;i<3;i++){const m=new THREE.Mesh(new THREE.TorusGeometry(3.3+i*0.7,0.09,6,72),new THREE.MeshBasicMaterial({color:0x7dffb0,transparent:true,opacity:.75,blending:THREE.AdditiveBlending,depthWrite:false}));
+   m.rotation.x=Math.PI/2+(i-1)*0.45; m.rotation.y=i*1.1; m.userData.spin=1.6+i*0.7; w.add(m);}
+ const leafGeo=new THREE.ConeGeometry(0.18,0.9,5), leafMat=new THREE.MeshBasicMaterial({color:0x2fd866,transparent:true,opacity:.9,depthWrite:false});
+ for(let i=0;i<16;i++){const m=new THREE.Mesh(leafGeo,leafMat); m.userData={a:i/16*Math.PI*2,r:3+Math.random()*1.8,h:(Math.random()-.5)*5,s:2.5+Math.random()*1.5,leaf:true}; w.add(m);}
+ // earth: orbiting rocks + dusty ring
+ const e=AURA.earth;
+ const rockMat=new THREE.MeshStandardMaterial({color:0x9a6a3a,roughness:1,flatShading:true,emissive:0x2a1406});
+ for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.DodecahedronGeometry(0.35+Math.random()*0.4,0),rockMat); m.userData={a:i/14*Math.PI*2,r:3.4+Math.random()*1.2,h:(Math.random()-.5)*4,s:0.7+Math.random()*0.5,rock:true}; m.castShadow=true; e.add(m);}
+ const dust=new THREE.Mesh(new THREE.TorusGeometry(3.9,0.35,8,64),new THREE.MeshBasicMaterial({color:0xc08a4a,transparent:true,opacity:.35,depthWrite:false}));
+ dust.rotation.x=Math.PI/2; e.add(dust);
+ for(const g of Object.values(AURA)){g.visible=false; boss.userData.mon.add(g);}
+}
+function showAura(kind){
+  for(const [k,g] of Object.entries(AURA)) g.visible=(k===kind);
+  bossMat.emissive.set(kind==='wind'?0x1f7a4a:kind==='earth'?0x6a3a10:0x2a1670);
+}
+function animAura(dt,clock){
+  for(const g of Object.values(AURA)){ if(!g.visible) continue;
+    for(const m of g.children){const u=m.userData;
+      if(u.spin) m.rotation.z+=dt*u.spin;
+      if(u.leaf||u.rock){u.a+=dt*u.s*(u.leaf?1:0.5); m.position.set(Math.cos(u.a)*u.r,u.h+Math.sin(clock*2+u.a)*(u.leaf?0.6:0.3),Math.sin(u.a)*u.r);
+        if(u.leaf){m.rotation.set(0,-u.a,Math.PI/2);} else {m.rotation.x+=dt; m.rotation.y+=dt*0.7;}}
+    }}
+}
+function placeBoss(scale,height,hit){
+  const u=boss.userData; u.mon.scale.set(scale,scale,scale); u.mon.position.y=height;
+  const k=hit/BOSS_HIT; u.tc.scale.set(k,k,1); u.front.position.z=-(hit+0.4);
+}
+scene.add(boss);
+
+// player (bipedal pig, facing +Z)
+const player=new THREE.Group();
+{const mat=new THREE.MeshStandardMaterial({color:0xf5d142,roughness:.6});
+ const dark=new THREE.MeshStandardMaterial({color:0x5a3a3a,roughness:.7});
+ const black=new THREE.MeshBasicMaterial({color:0x1a1014});
+ const snoutMat=new THREE.MeshStandardMaterial({color:0xe0a92a,roughness:.6});
+ const add=(parent,geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o;};
+ const torso=new THREE.Group(); player.add(torso);
+ const legs=[];
+ for(const sx of [-1,1]){
+   const hip=new THREE.Group(); hip.position.set(0.17*sx,0.62,0); player.add(hip);
+   add(hip,new THREE.CylinderGeometry(0.12,0.11,0.5,12),mat,0,-0.25,0);
+   add(hip,new THREE.CylinderGeometry(0.12,0.13,0.1,12),dark,0,-0.55,0.02);
+   legs.push(hip);
+ }
+ const belly=add(torso,new THREE.SphereGeometry(0.44,20,16),mat,0,1.0,0); belly.scale.set(1,1.12,0.92);
+ const arms=[];
+ for(const sx of [-1,1]){
+   const sh=new THREE.Group(); sh.position.set(0.4*sx,1.22,0); sh.rotation.z=0.25*sx; torso.add(sh);
+   add(sh,new THREE.CylinderGeometry(0.085,0.08,0.4,10),mat,0,-0.2,0);
+   add(sh,new THREE.SphereGeometry(0.09,10,8),dark,0,-0.42,0);
+   arms.push(sh);
+ }
+ add(torso,new THREE.SphereGeometry(0.34,20,16),mat,0,1.62,0.04);
+ const snout=add(torso,new THREE.CylinderGeometry(0.15,0.16,0.16,18),snoutMat,0,1.56,0.4); snout.rotation.x=Math.PI/2;
+ add(torso,new THREE.SphereGeometry(0.03,8,6),black,-0.055,1.57,0.485);
+ add(torso,new THREE.SphereGeometry(0.03,8,6),black,0.055,1.57,0.485);
+ add(torso,new THREE.SphereGeometry(0.045,10,8),black,-0.13,1.71,0.3);
+ add(torso,new THREE.SphereGeometry(0.045,10,8),black,0.13,1.71,0.3);
+ for(const sx of [-1,1]){ const ear=add(torso,new THREE.ConeGeometry(0.11,0.22,12),mat,0.21*sx,1.92,0.02); ear.rotation.set(0.35,0,-0.45*sx); }
+ const tail=add(torso,new THREE.TorusGeometry(0.07,0.025,8,16,Math.PI*1.6),mat,0,0.98,-0.44); tail.rotation.y=Math.PI/2;
+ const ring=new THREE.Mesh(new THREE.RingGeometry(0.55,0.68,32),new THREE.MeshBasicMaterial({color:0x5fd3a8,side:THREE.DoubleSide})); ring.rotation.x=-Math.PI/2; ring.position.y=0.06; player.add(ring);
+ const arrow=new THREE.Mesh(new THREE.CircleGeometry(0.25,3),new THREE.MeshBasicMaterial({color:0x5fd3a8})); arrow.rotation.x=-Math.PI/2; arrow.rotation.z=-Math.PI/2; arrow.position.set(0,0.06,0.9); player.add(arrow);
+ player.userData={mat,legs,arms,torso,phase:0};}
+player.position.set(0,0,12);
+scene.add(player);
+
+// faint tower spots (all 9 candidates)
+const slotGroup=new THREE.Group(); scene.add(slotGroup);
+function buildSlots(){
+  for(const ch of [...slotGroup.children]){slotGroup.remove(ch);ch.geometry.dispose();ch.material.dispose();}
+  for(const s of SLOTS){
+    const [x,z]=slotXZ(s,tune.tRing);
+    const m=new THREE.Mesh(new THREE.CircleGeometry(tune.tTowR,40),new THREE.MeshBasicMaterial({color:ELEM[s.el].color,transparent:true,opacity:.12,depthWrite:false}));
+    m.rotation.x=-Math.PI/2; m.position.set(x,0.045,z); slotGroup.add(m);
+    const e=new THREE.Mesh(new THREE.RingGeometry(Math.max(0.05,tune.tTowR-0.1),tune.tTowR,48),new THREE.MeshBasicMaterial({color:ELEM[s.el].color,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide}));
+    e.rotation.x=-Math.PI/2; e.position.set(x,0.05,z); slotGroup.add(e);
+  }
+}
+// unlit towers: always shown while the mechanic is up; outside a run only when the option is on
+function updateSlotVis(){
+  slotGroup.visible=run.active?(run.t>=run.castEnd&&run.t<run.lastRes+0.3):$('optSlots').checked;
+}
+function rebuildArena(){
+  ARENA_R=tune.aR;
+  floor.geometry.dispose(); floor.geometry=new THREE.CircleGeometry(ARENA_R,96);
+  rim.geometry.dispose(); rim.geometry=new THREE.CylinderGeometry(ARENA_R,ARENA_R*0.92,3,96,1,true);
+  edgeGlow.geometry.dispose(); edgeGlow.geometry=new THREE.TorusGeometry(ARENA_R,0.08,8,160);
+  buildSlots();
+  const r=Math.hypot(player.position.x,player.position.z), lim=ARENA_R-PLAYER_R;
+  if(r>lim){player.position.x*=lim/r;player.position.z*=lim/r;}
+}
+rebuildArena();
+
+// ---------- settings ----------
+try{ if(matchMedia('(prefers-reduced-motion: reduce)').matches) $('optShake').checked=false; }catch(e){}
+const OPT_IDS=['optDebuff','optQuality','optFps','sens','padSens','padInvert','optSound','soundVol','optShake','shakePow','optCompass','optMini','optSlots','optHint','optAuraName','optNofail'];
+{const o=lsGet('Opts',null); if(o) for(const id of OPT_IDS) if(id in o){const el=$(id); if(el.type==='checkbox') el.checked=o[id]; else el.value=o[id];}}
+function applyOpts(){
+  const lite=$('optQuality').value==='lite';
+  renderer.setPixelRatio(lite?1:Math.min(2,devicePixelRatio)); sun.castShadow=!lite;
+  document.body.classList.toggle('lite',lite); $('fps').hidden=!$('optFps').checked;
+  if(typeof resize==='function') resize();
+  $('compass').hidden=!$('optCompass').checked; $('mini').hidden=!$('optMini').checked; slotGroup.visible=$('optSlots').checked;
+  const o={};for(const id of OPT_IDS){const el=$(id);o[id]=el.type==='checkbox'?el.checked:el.value;} lsSet('Opts',o);
+}
+OPT_IDS.forEach(id=>$(id).addEventListener('change',()=>{applyOpts();$(id).blur();}));
+applyOpts();
+
+// ---------- camera control (right drag orbit, wheel zoom) ----------
+const cam={yaw:0,pitch:0.42,dist:16};
+const CAM_DEFAULT={iHead:0,iPitch:30,iDist:22,cH:3.3,cSide:0,cFov:50,zMin:4,zMax:40,zStep:10,cDist:22,mR:14,mS:0.8,bS:0.9,bH:4,bHit:7,pS:1,pV:3.5};
+const CAM_UNITS={pV:'y/秒',pS:'倍',bS:'倍',bH:'y',bHit:'y',iHead:'°',iPitch:'°',iDist:'y',cH:'y',cSide:'y',cFov:'°',cDist:'y',zMin:'y',zMax:'y',zStep:'%',mR:'y',mS:'倍'};
+const CAM_INT=new Set(['iHead','iPitch','cFov','zStep','zMax']);
+let camSet={...CAM_DEFAULT};
+{const s=lsGet('Cam',null); if(s) for(const k in CAM_DEFAULT) if(typeof s[k]==='number') camSet[k]=s[k];
+ // values still at an old default follow the new default
+ if(s&&(s.pV===6||s.pV===4||s.pS===0.65)){ if(s.pV===6||s.pV===4) camSet.pV=CAM_DEFAULT.pV; if(s.pS===0.65) camSet.pS=CAM_DEFAULT.pS; lsSet('Cam',camSet); }}
+function camHome(){ cam.yaw=-camSet.iHead*Math.PI/180; cam.pitch=camSet.iPitch*Math.PI/180; cam.dist=camSet.iDist; clampDist(); }
+function clampDist(){ if(camSet.zMin>camSet.zMax) camSet.zMax=camSet.zMin; cam.dist=Math.min(camSet.zMax,Math.max(camSet.zMin,cam.dist)); camSet.cDist=cam.dist; }
+function saveCam(){lsSet('Cam',camSet);}
+function showCam(){ for(const k in CAM_DEFAULT){ $(k).value=camSet[k]; $(k+'v').textContent=(+camSet[k]).toFixed(CAM_INT.has(k)?0:(k==='mS'||k==='bS'||k==='pS'?2:1))+CAM_UNITS[k]; } }
+function applyCam(){ camera.fov=camSet.cFov; camera.updateProjectionMatrix(); placeMarkers(camSet.mR,camSet.mS); placeBoss(camSet.bS,camSet.bH,camSet.bHit); player.scale.setScalar(camSet.pS); }
+for(const k in CAM_DEFAULT) $(k).addEventListener('input',()=>{
+  camSet[k]=parseFloat($(k).value);
+  if(k==='cDist') cam.dist=camSet.cDist;
+  if(k==='iHead'||k==='iPitch'||k==='iDist'){ const d=cam.dist; camHome(); if(k!=='iDist'){cam.dist=d;} }
+  if(k==='zMin'&&camSet.zMin>camSet.zMax) camSet.zMax=camSet.zMin;
+  if(k==='zMax'&&camSet.zMax<camSet.zMin) camSet.zMin=camSet.zMax;
+  clampDist(); applyCam(); showCam(); saveCam();
+});
+$('camReset').addEventListener('click',()=>{camSet={...CAM_DEFAULT}; applyCam(); camHome(); showCam(); saveCam(); $('camReset').blur();});
+$('camGrab').addEventListener('click',()=>{
+  let h=Math.round(-cam.yaw*180/Math.PI)%360; if(h<0)h+=360;
+  camSet.iHead=h; camSet.iPitch=Math.round(cam.pitch*180/Math.PI); camSet.iDist=Math.round(cam.dist*2)/2;
+  showCam(); saveCam(); $('camGrab').blur();
+});
+$('camHome').addEventListener('click',()=>{camHome(); showCam(); $('camHome').blur();});
+function copyText(btn,txt){
+  try{navigator.clipboard.writeText(txt).then(()=>{btn.textContent='コピーしました';setTimeout(()=>btn.textContent='数値をコピー',1500);},()=>{btn.textContent='コピー不可';});}catch(e){btn.textContent='コピー不可';}
+}
+$('camCopy').addEventListener('click',()=>{
+  const L={iHead:'初期の向き',iPitch:'初期の見下ろし角',iDist:'初期の距離',cH:'注視点の高さ',cSide:'左右のずらし',cFov:'視野角',zMin:'ズーム最接近',zMax:'ズーム最遠',zStep:'ホイール1段',mR:'マーカー半径',mS:'マーカー大きさ',bS:'ボスの大きさ',bH:'ボスの高さ',bHit:'タゲットサークル半径',pS:'自機の大きさ',pV:'自機の移動速度'};
+  copyText($('camCopy'),Object.keys(L).map(k=>`${L[k]} ${camSet[k]}${CAM_UNITS[k]}`).join(' / '));
+});
+applyCam(); camHome(); showCam();
+let dragging=false, lmb=false, rmb=false;
+const cv=renderer.domElement;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+// Abnormal end of a camera drag (cursor left the window / clicked outside / lock lost): the keyups
+// that happened meanwhile never reach the page, so held movement keys must be dropped too.
+// A key that is really still held comes back by itself through keyboard auto-repeat.
+function endDrag(abnormal){
+  const was=rmb||dragging;
+  rmb=false; dragging=false; cv.classList.remove('drag');
+  try{if(document.pointerLockElement)document.exitPointerLock();}catch(err){}
+  if(abnormal&&was){ keys.clear(); lmb=false; }
+}
+// same as the original: right-drag locks the pointer, so the cursor stays put and never leaves the window
+cv.addEventListener('mousedown',e=>{
+  if(e.button===0) lmb=true;
+  if(e.button===2){rmb=true;dragging=true;cv.classList.add('drag');
+    try{const p=cv.requestPointerLock&&cv.requestPointerLock(); if(p&&p.catch)p.catch(()=>{});}catch(err){}}
+});
+addEventListener('mouseup',e=>{
+  if(e.button===0) lmb=false;
+  if(e.button===2) endDrag(false);
+});
+document.addEventListener('pointerlockchange',()=>{ if(!document.pointerLockElement&&rmb) endDrag(true); });
+// cursor left or came back into the page: drop anything that might be stale
+document.addEventListener('mouseout',e=>{ if(!e.relatedTarget){ if(rmb&&!document.pointerLockElement) endDrag(true); } });
+document.addEventListener('mouseover',e=>{ if(!e.relatedTarget){ keys.clear(); syncButtons(e); } });
+addEventListener('focus',()=>{ keys.clear(); lmb=false; endDrag(false); });
+// resync held buttons from the event itself: a release outside the window never sends mouseup,
+// which used to leave "both buttons = run forward" stuck on
+function syncButtons(e){
+  if(typeof e.buttons!=='number') return;
+  lmb=!!(e.buttons&1);
+  if(!(e.buttons&2)&&rmb) endDrag(true);
+}
+addEventListener('mousemove',e=>{
+  syncButtons(e);
+  if(!dragging) return;
+  const k=0.004*parseFloat($('sens').value);
+  cam.yaw-=e.movementX*k;
+  cam.pitch=Math.min(1.35,Math.max(-0.15,cam.pitch+e.movementY*k));
+});
+let camSaveTimer=0;
+cv.addEventListener('wheel',e=>{e.preventDefault(); const f=1+camSet.zStep/100; cam.dist*=e.deltaY>0?f:1/f; clampDist(); showCam(); clearTimeout(camSaveTimer); camSaveTimer=setTimeout(saveCam,300);},{passive:false});
+
+// ---------- keyboard ----------
+const keys=new Set();
+const MOVE_KEYS=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+// map by key too, so a keyup whose code is reported differently (IME on, layout quirks) still releases it
+const KEY_TO_CODE={w:'KeyW',a:'KeyA',s:'KeyS',d:'KeyD',ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight'};
+const keyCode=e=>MOVE_KEYS.includes(e.code)?e.code:(KEY_TO_CODE[(e.key||'').length===1?e.key.toLowerCase():e.key]||null);
+function releaseAll(){ keys.clear(); lmb=rmb=dragging=false; cv.classList.remove('drag'); }
+// fields that take typed text; sliders and checkboxes don't, so WASD keeps working after touching them
+const isField=t=>t&&(t.tagName==='SELECT'||t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&t.type!=='range'&&t.type!=='checkbox'));
+addEventListener('keydown',e=>{
+  ensureAudio();
+  // Alt alone moves focus to the browser menu on Windows and the following keyups are lost
+  if(e.key==='Alt'){ e.preventDefault(); releaseAll(); return; }
+  if(e.ctrlKey||e.metaKey){ releaseAll(); return; } // shortcuts may open dialogs that swallow keyup
+  if(isField(e.target)) return;
+  if(e.code==='Space'){e.preventDefault(); if(!e.repeat&&!run.active) startRun(); return;}
+  if(e.code==='Escape'&&run.active){ e.preventDefault(); clearRun(); run.active=false; showMsg('中断しました','Space でもう一度。'); return; }
+  const k=keyCode(e); if(k){keys.add(k);e.preventDefault();}
+});
+addEventListener('keyup',e=>{
+  if(e.key==='Alt') e.preventDefault();
+  keys.delete(e.code); const k=keyCode(e); if(k) keys.delete(k);
+});
+addEventListener('blur',releaseAll);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) releaseAll(); });
+// moving focus into a settings field: its keyups may never reach us as movement
+document.addEventListener('focusin',e=>{ if(isField(e.target)) keys.clear(); });
+
+// ---------- gamepad ----------
+let facing=Math.PI;
+const pad={connected:false,f:0,s:0,prevStart:false,blocked:false};
+function readPad(dt){
+  pad.f=pad.s=0;
+  let gps=[];
+  try{gps=navigator.getGamepads?navigator.getGamepads():[];}catch(e){pad.blocked=true;pad.connected=false;return;}
+  const gp=Array.from(gps||[]).find(g=>g&&g.connected);
+  pad.connected=!!gp; if(!gp) return;
+  const DZ=0.18, ax=i=>{const v=gp.axes[i]||0; return Math.abs(v)<DZ?0:(v-Math.sign(v)*DZ)/(1-DZ);};
+  const btn=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed);
+  pad.s=ax(0); pad.f=-ax(1);
+  const rs=parseFloat($('padSens').value)*2.6*dt, inv=$('padInvert').checked?-1:1;
+  cam.yaw-=ax(2)*rs;
+  cam.pitch=Math.min(1.35,Math.max(-0.15,cam.pitch+ax(3)*rs*0.7*inv));
+  const zi=btn(12), zo=btn(13);
+  if(zi||zo){ cam.dist*=Math.pow(1+camSet.zStep/100,(zo?1:-1)*dt*6); clampDist(); showCam(); clearTimeout(camSaveTimer); camSaveTimer=setTimeout(saveCam,300); }
+  const st=btn(0)||btn(9);
+  if(st&&!pad.prevStart){ ensureAudio(); if(!run.active) startRun(); }
+  pad.prevStart=st;
+}
+// ---------- sound ----------
+let actx=null, master=null, noiseBuf=null;
+function ensureAudio(){
+  if(!actx){
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+      actx=new AC(); master=actx.createGain(); master.connect(actx.destination);
+      const len=Math.floor(actx.sampleRate*0.5); noiseBuf=actx.createBuffer(1,len,actx.sampleRate);
+      const d=noiseBuf.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+    }catch(e){actx=null;return;}
+  }
+  if(actx.state==='suspended') actx.resume().catch(()=>{});
+}
+function boom(vol,big){
+  if(!actx||!$('optSound').checked) return;
+  const g0=vol*parseFloat($('soundVol').value); if(!(g0>0.001)) return;
+  const t=actx.currentTime, len=big?0.9:0.35;
+  const o=actx.createOscillator(), og=actx.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(big?110:95,t); o.frequency.exponentialRampToValueAtTime(big?28:38,t+(big?0.6:0.25));
+  og.gain.setValueAtTime(0.0001,t); og.gain.exponentialRampToValueAtTime(0.9*g0,t+0.006); og.gain.exponentialRampToValueAtTime(0.0001,t+len);
+  o.connect(og); og.connect(master); o.start(t); o.stop(t+len+0.05);
+  const n=actx.createBufferSource(); n.buffer=noiseBuf;
+  const f=actx.createBiquadFilter(); f.type='lowpass'; f.frequency.setValueAtTime(big?1500:900,t); f.frequency.exponentialRampToValueAtTime(120,t+(big?0.5:0.2));
+  const ng=actx.createGain(); ng.gain.setValueAtTime(0.5*g0,t); ng.gain.exponentialRampToValueAtTime(0.0001,t+(big?0.6:0.22));
+  n.connect(f); f.connect(ng); ng.connect(master); n.start(t); n.stop(t+0.5);
+}
+function chime(){ // soft "ping" when a tower is soaked correctly
+  if(!actx||!$('optSound').checked) return;
+  const g0=0.25*parseFloat($('soundVol').value); if(!(g0>0.001)) return;
+  const t=actx.currentTime;
+  for(const [fr,dl] of [[880,0],[1320,0.07]]){
+    const o=actx.createOscillator(), g=actx.createGain(); o.type='triangle'; o.frequency.value=fr;
+    g.gain.setValueAtTime(0.0001,t+dl); g.gain.exponentialRampToValueAtTime(g0,t+dl+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+dl+0.35);
+    o.connect(g); g.connect(master); o.start(t+dl); o.stop(t+dl+0.4);
+  }
+}
+addEventListener('pointerdown',ensureAudio,{capture:true});
+// ---------- pig bursts apart on a fatal hit ----------
+let shake=0;
+const burst={active:false,parts:[]};
+function burstPig(hitX,hitZ){
+  if(burst.active) return;
+  const u=player.userData, meshes=[];
+  for(const root of [u.torso,...u.legs]) root.traverse(o=>{if(o.isMesh) meshes.push(o);});
+  player.updateMatrixWorld(true);
+  for(const m of meshes){
+    burst.parts.push({m,parent:m.parent,pos:m.position.clone(),quat:m.quaternion.clone(),scl:m.scale.clone()});
+    scene.attach(m);
+    const wp=m.getWorldPosition(new THREE.Vector3());
+    let dx=wp.x-hitX, dz=wp.z-hitZ; const d=Math.hypot(dx,dz)||1; dx/=d; dz/=d;
+    const sp=5+Math.random()*7;
+    m.userData.v=new THREE.Vector3((dx+(Math.random()-.5)*1.4)*sp, 6+Math.random()*8, (dz+(Math.random()-.5)*1.4)*sp);
+    m.userData.w=new THREE.Vector3((Math.random()-.5)*22,(Math.random()-.5)*22,(Math.random()-.5)*22);
+    m.userData.rest=false;
+  }
+  for(const o of player.children) if(!o.isGroup) o.visible=false;
+  burst.active=true;
+  shake=Math.max(shake,2.5*parseFloat($('shakePow').value));
+  boom(1.3,true);
+}
+function updateBurst(dt){
+  if(!burst.active) return;
+  for(const p of burst.parts){
+    const m=p.m, ud=m.userData; if(ud.rest) continue;
+    ud.v.y-=22*dt; m.position.addScaledVector(ud.v,dt);
+    m.rotation.x+=ud.w.x*dt; m.rotation.y+=ud.w.y*dt; m.rotation.z+=ud.w.z*dt;
+    const onFloor=Math.hypot(m.position.x,m.position.z)<ARENA_R;
+    if(onFloor && m.position.y<0.06 && ud.v.y<0){
+      m.position.y=0.06; ud.v.y*=-0.35; ud.v.x*=0.6; ud.v.z*=0.6; ud.w.multiplyScalar(0.55);
+      if(Math.abs(ud.v.y)<0.8){ud.v.set(0,0,0);ud.rest=true;}
+    }
+    if(m.position.y<-40) ud.rest=true;
+  }
+}
+function restorePig(){
+  if(!burst.active) return;
+  for(const p of burst.parts){ p.parent.add(p.m); p.m.position.copy(p.pos); p.m.quaternion.copy(p.quat); p.m.scale.copy(p.scl); }
+  burst.parts=[]; burst.active=false;
+  for(const o of player.children) o.visible=true;
+}
+function movePlayer(dt){
+  if(burst.active) return false;
+  let f=pad.f,s=pad.s;
+  if(keys.has('KeyW')||keys.has('ArrowUp')||(lmb&&rmb)) f+=1;
+  if(keys.has('KeyS')||keys.has('ArrowDown')) f-=1;
+  if(keys.has('KeyD')||keys.has('ArrowRight')) s+=1;
+  if(keys.has('KeyA')||keys.has('ArrowLeft')) s-=1;
+  if(!f&&!s) return false;
+  const fx=-Math.sin(cam.yaw), fz=-Math.cos(cam.yaw), rx=Math.cos(cam.yaw), rz=-Math.sin(cam.yaw);
+  let dx=fx*f+rx*s, dz=fz*f+rz*s; const m=Math.hypot(dx,dz); dx/=m; dz/=m;
+  const sp=Math.min(1,Math.hypot(f,s));
+  player.position.x+=dx*camSet.pV*sp*dt; player.position.z+=dz*camSet.pV*sp*dt;
+  const r=Math.hypot(player.position.x,player.position.z), lim=ARENA_R-PLAYER_R;
+  if(r>lim){player.position.x*=lim/r;player.position.z*=lim/r;}
+  const target=Math.atan2(dx,dz);
+  let diff=((target-facing+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
+  facing+=diff*Math.min(1,dt*14);
+  return true;
+}
+
+// ---------- tuning panel ----------
+function fillTune(){for(const k of TUNE_IDS) $(k).value=tune[k]; showDerived();}
+const catR=()=>Math.max(0,tune.tRing+tune.tCatOff);
+function timeline(){
+  const out=[]; let tA=tune.tCast+tune.tLight;
+  for(let i=0;i<3;i++){
+    const tR=tA+tune.tTower;
+    out.push({tA,tR,cat:(i!==1)?{tS:tR+tune.tCatAt-tune.tCat,tR:tR+tune.tCatAt}:null});
+    tA=tR+tune.tNext;
+  }
+  return out;
+}
+function showDerived(){
+  const f=v=>v.toFixed(1);
+  const lines=[`開始から ${f(tune.tCast)}秒：塔が出現・最初のデバフ付与（${f(tune.tCast+tune.tDebuff)}秒まで）`];
+  timeline().forEach((r,i)=>lines.push(`${i+1}回目の塔：光る ${f(r.tA)}秒 → 踏み確定 ${f(r.tR)}秒`+(r.cat?`\n　カタストロフ：詠唱 ${f(r.cat.tS)}秒 → 着弾 ${f(r.cat.tR)}秒`:'')));
+  lines.push(`カタストロフ境界：中心から ${f(catR())}y（土＝内側、風＝外側が範囲）`);
+  $('derived').textContent=lines.join('\n');
+}
+for(const k of TUNE_IDS) $(k).addEventListener('change',()=>{
+  const v=parseFloat($(k).value), el=$(k);
+  if(Number.isFinite(v)) tune[k]=Math.min(parseFloat(el.max),Math.max(parseFloat(el.min),v));
+  el.value=tune[k]; lsSet('Tune2',tune); showDerived();
+  if(k==='aR'||k==='tRing'||k==='tTowR') rebuildArena();
+});
+$('tReset').addEventListener('click',()=>{tune={...TUNE_DEFAULT};lsSet('Tune2',tune);fillTune();rebuildArena();$('tReset').blur();});
+$('tCopy').addEventListener('click',()=>{
+  copyText($('tCopy'),TUNE_IDS.map(k=>`${TUNE_LABEL[k][0]} ${tune[k]}${TUNE_LABEL[k][1]}`).join(' / '));
+});
+fillTune();
+
+// ---------- the mechanic ----------
+const run={active:false,t:0,rounds:[],debuff:'none',fails:[],castEnd:0,end:0,flashes:[]};
+const pick=a=>a[Math.random()*a.length|0];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
+let towGeo=null;
+function buildTowerGeo(){
+  if(towGeo) for(const g of Object.values(towGeo)) if(g.dispose) g.dispose();
+  const r=tune.tTowR;
+  towGeo={disc:new THREE.CircleGeometry(r,48),edge:new THREE.RingGeometry(Math.max(0.05,r-0.15),r,64),wall:new THREE.CylinderGeometry(r,r,5,48,1,true),core:new THREE.CylinderGeometry(0.25,0.25,7,12,1,true)};
+}
+function makeTower(el){
+  const c=ELEM[el].color, g=new THREE.Group();
+  const basic=(o)=>new THREE.MeshBasicMaterial(Object.assign({color:c,transparent:true,depthWrite:false,side:THREE.DoubleSide},o));
+  const disc=new THREE.Mesh(towGeo.disc,basic({opacity:.28})); disc.rotation.x=-Math.PI/2; disc.position.y=0.08; g.add(disc);
+  const edge=new THREE.Mesh(towGeo.edge,basic({opacity:.95})); edge.rotation.x=-Math.PI/2; edge.position.y=0.09; g.add(edge);
+  const wall=new THREE.Mesh(towGeo.wall,basic({opacity:.16,blending:THREE.AdditiveBlending})); wall.position.y=2.5; g.add(wall);
+  const core=new THREE.Mesh(towGeo.core,basic({opacity:.5,blending:THREE.AdditiveBlending})); core.position.y=3.5; g.add(core);
+  g.userData={disc,edge,wall,core}; g.visible=false; scene.add(g); return g;
+}
+function disposeGroup(g){ scene.remove(g); g.traverse(o=>{ if(o.material) o.material.dispose(); }); if(g.userData.geo) g.userData.geo.dispose(); }
+
+function startRun(){
+  restorePig();
+  clearRun();
+  buildTowerGeo();
+  const sel=$('optDebuff').value;
+  run.debuff=sel==='random'?pick(['fire','thunder','ice','none']):sel;
+  run.castEnd=tune.tCast;
+  const dblOrder=shuffle([...ELEM_KEYS]); // each element gets two towers in exactly one of the three rounds
+  run.rounds=timeline().map((tl,i)=>{
+    const dbl=dblOrder[i]; // the element that gets two towers this round
+    const towers=[];
+    for(const el of ELEM_KEYS){
+      const cand=shuffle(SLOTS.filter(s=>s.el===el));
+      for(const s of cand.slice(0,el===dbl?2:1)){
+        const [x,z]=slotXZ(s,tune.tRing); const g=makeTower(el); g.position.set(x,0,z);
+        towers.push({el,x,z,g});
+      }
+    }
+    const cat=tl.cat?{kind:Math.random()<.5?'wind':'earth',tS:tl.cat.tS,tR:tl.cat.tR,done:false,hint:null}:null;
+    return {num:i+1,tA:tl.tA,tR:tl.tR,towers,done:false,cat};
+  });
+  run.end=Math.max(...run.rounds.map(r=>Math.max(r.tR,r.cat?r.cat.tR:0)))+1.2;
+  run.lastRes=Math.max(...run.rounds.map(r=>r.tR));
+  run.fails=[]; run.t=0; run.active=true; run.debuffOn=false; run.debuffs={};
+  player.userData.mat.color.set(0xf5d142);
+  $('msg').hidden=true;
+}
+// first debuff is applied when the towers appear (cast end); debuffs = {element: expiry time}
+function applyDebuff(){
+  run.debuffOn=true;
+  if(run.debuff!=='none') run.debuffs[run.debuff]=run.castEnd+tune.tDebuff;
+}
+const hasDebuff=(el,t)=>(run.debuffs[el]||0)>t;
+function clearRun(){
+  for(const r of run.rounds){ for(const tw of r.towers) disposeGroup(tw.g); if(r.cat&&r.cat.hint) disposeGroup(r.cat.hint); }
+  for(const f of run.flashes) disposeGroup(f.g);
+  run.rounds=[]; run.flashes=[];
+  showAura(null);
+}
+function showMsg(title,text){
+  $('msgTitle').textContent=title; $('msgText').textContent=text;
+  $('startBtn').textContent='もう一度（Space）'; $('msg').hidden=false;
+}
+function endRun(ok){
+  run.active=false;
+  if(ok&&!run.fails.length) showMsg('成功','3回とも正しく処理できました。Space でもう一度。');
+  else if(ok) showMsg(`完走（ミス ${run.fails.length}）`,run.fails.join('\n'));
+  else showMsg('失敗',run.fails[run.fails.length-1]+'\nSpace でもう一度。');
+}
+// flat AoE shape (circle or donut) used for hints and the resolve flash
+function aoeMesh(kind,color,opacity){
+  const R=catR();
+  const geo=kind==='earth'?new THREE.CircleGeometry(Math.max(0.01,R),96):new THREE.RingGeometry(Math.min(R,ARENA_R-0.01),ARENA_R,96);
+  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide}));
+  m.rotation.x=-Math.PI/2; m.position.y=0.11;
+  const g=new THREE.Group(); g.add(m); g.userData.geo=geo; scene.add(g); return g;
+}
+function flash(g,life,opacity){ run.flashes.push({g,born:run.t,life,opacity}); }
+// returns false when the run ended
+function fail(msg,hx,hz){
+  run.fails.push(msg);
+  player.userData.mat.color.set(0xff6b6b);
+  if(!$('optNofail').checked){ burstPig(hx,hz); endRun(false); return false; }
+  shake=Math.max(shake,1.2*parseFloat($('shakePow').value)); boom(1,true);
+  return true;
+}
+function resolveTowers(r){
+  const px=player.position.x, pz=player.position.z;
+  let inTw=null;
+  for(const tw of r.towers){ tw.g.visible=false;
+    const fg=makeTower(tw.el); fg.position.set(tw.x,0,tw.z); fg.visible=true; flash(fg,0.6,1); }
+  for(const tw of r.towers) if(Math.hypot(px-tw.x,pz-tw.z)<=tune.tTowR){ inTw=tw; break; }
+  shake=Math.max(shake,0.8*parseFloat($('shakePow').value)); boom(0.9,false);
+  if(!inTw) return fail(`${r.num}回目の塔：どの塔にも入っていませんでした。`,px*0.9,pz*0.9);
+  // judged at the scheduled soak time so frame timing can't change the result
+  const bad=hasDebuff(inTw.el,r.tR), nm=ELEM[inTw.el].name;
+  run.debuffs[inTw.el]=Math.max(run.debuffs[inTw.el]||0,r.tR+tune.tSoak); // soaking gives that element's resistance down
+  if(bad) return fail(`${r.num}回目の塔：${nm}耐性低下が残っているのに${nm}の塔に入りました。`,inTw.x,inTw.z);
+  chime(); return true;
+}
+function resolveCat(r){
+  const c=r.cat, px=player.position.x, pz=player.position.z, d=Math.hypot(px,pz), R=catR();
+  if(c.hint){ disposeGroup(c.hint); c.hint=null; }
+  flash(aoeMesh(c.kind,0xff7a30,.55),0.7,.55);
+  showAura(null);
+  shake=Math.max(shake,1.0*parseFloat($('shakePow').value)); boom(1.1,true);
+  const hit=c.kind==='earth'?d<R:d>R;
+  if(!hit) return true;
+  const k=d||1;
+  return fail(c.kind==='earth'?`${r.num}回目：カタストロフ（土＝円）に当たりました。`:`${r.num}回目：カタストロフ（風＝ドーナツ）に当たりました。`,
+    c.kind==='earth'?0:px/k*ARENA_R, c.kind==='earth'?0:pz/k*ARENA_R);
+}
+function updateRun(dt){
+  // fading flashes keep animating after the run ends
+  run.flashes=run.flashes.filter(f=>{const a=1-(run.t-f.born)/f.life;
+    if(a<=0){disposeGroup(f.g);return false;}
+    f.g.traverse(o=>{ if(o.material) o.material.opacity=Math.min(o.material.opacity,f.opacity*a); });
+    f.g.scale.y=Math.max(0.01,a*1.4); return true;});
+  if(!run.active){ if(run.flashes.length) run.t+=dt; return; }
+  run.t+=dt; const t=run.t, px=player.position.x, pz=player.position.z;
+  if(!run.debuffOn && t>=run.castEnd) applyDebuff();
+  for(const r of run.rounds){
+    if(!r.done && t>=r.tA){
+      const p=Math.min(1,(t-r.tA)/Math.max(0.1,r.tR-r.tA));
+      for(const tw of r.towers){
+        const g=tw.g, u=g.userData; g.visible=true;
+        const inside=Math.hypot(px-tw.x,pz-tw.z)<=tune.tTowR;
+        const fadeIn=Math.min(1,(t-r.tA)*3);
+        u.disc.material.opacity=(inside?.5:.25)*fadeIn;
+        u.wall.material.opacity=(.1+.18*p)*fadeIn;
+        u.core.material.opacity=(.35+.4*p)*fadeIn*(0.75+0.25*Math.sin(t*10));
+        u.edge.material.opacity=.95*fadeIn;
+      }
+    }
+    if(!r.done && t>=r.tR){ r.done=true; if(!resolveTowers(r)) return; }
+    const c=r.cat;
+    if(c&&!c.done){
+      if(t>=c.tS){
+        showAura(c.kind);
+        if($('optHint').checked&&!c.hint) c.hint=aoeMesh(c.kind,0xff5470,.16);
+      }
+      if(t>=c.tR){ c.done=true; if(!resolveCat(r)) return; }
+    }
+  }
+  if(t>=run.end) endRun(true);
+}
+$('startBtn').addEventListener('click',()=>{$('startBtn').blur();startRun();});
+if(/[?&]debug\b/.test(location.search)) window.__ts={run,player,tune:()=>tune,catR,input:()=>({keys:[...keys],lmb,rmb,dragging})}; // test hook (?debug only)
+
+// ---------- HUD ----------
+const strip=$('strip');
+{const labels=[['N',0],['NE',45],['E',90],['SE',135],['S',180],['SW',225],['W',270],['NW',315]];
+ let html='';for(let rep=-1;rep<=1;rep++)for(const [l,d] of labels)html+=`<span class="${l==='N'?'n':''}" style="left:${(d+rep*360)*2}px">${l}</span>`;
+ strip.innerHTML=html;}
+function updateCompass(){
+  let h=(-cam.yaw*180/Math.PI)%360; if(h<0)h+=360;
+  strip.style.transform=`translateX(${160-h*2}px)`;
+}
+const mini=$('mini'),mg=mini.getContext('2d');
+function drawMini(){
+  if(mini.hidden) return;
+  const W=mini.width,c=W/2,sc=(W/2-8)/ARENA_R;
+  mg.clearRect(0,0,W,W);
+  mg.fillStyle='#3d322e';mg.beginPath();mg.arc(c,c,ARENA_R*sc,0,7);mg.fill();
+  mg.strokeStyle='#8a6440';mg.lineWidth=2;mg.stroke();
+  if(slotGroup.visible) for(const s of SLOTS){const [x,z]=slotXZ(s,tune.tRing);mg.fillStyle=ELEM[s.el].css+'26';mg.beginPath();mg.arc(c+x*sc,c+z*sc,tune.tTowR*sc,0,7);mg.fill();}
+  if(run.active){
+    for(const r of run.rounds){
+      if(r.cat&&!r.cat.done&&run.t>=r.cat.tS&&$('optHint').checked){
+        mg.fillStyle='rgba(255,84,112,.25)';mg.beginPath();
+        if(r.cat.kind==='earth') mg.arc(c,c,catR()*sc,0,7);
+        else {mg.arc(c,c,ARENA_R*sc,0,7);mg.arc(c,c,catR()*sc,0,7,true);}
+        mg.fill('evenodd');
+      }
+      if(r.done||run.t<r.tA) continue;
+      for(const tw of r.towers){mg.fillStyle=ELEM[tw.el].css+'b0';mg.beginPath();mg.arc(c+tw.x*sc,c+tw.z*sc,tune.tTowR*sc,0,7);mg.fill();}
+    }
+  }
+  for(const [t,x,z,col] of WM){mg.fillStyle=col;mg.font='700 18px monospace';mg.textAlign='center';mg.textBaseline='middle';mg.fillText(t,c+x*markerR*sc,c+z*markerR*sc);}
+  mg.strokeStyle='rgba(155,123,255,.6)';mg.beginPath();mg.arc(c,c,camSet.bHit*sc,0,7);mg.stroke();
+  const px=c+player.position.x*sc, pz=c+player.position.z*sc;
+  const a=Math.atan2(-Math.cos(cam.yaw),-Math.sin(cam.yaw));
+  mg.fillStyle='rgba(236,230,245,.12)';mg.beginPath();mg.moveTo(px,pz);mg.arc(px,pz,40,a-0.45,a+0.45);mg.closePath();mg.fill();
+  mg.save();mg.translate(px,pz);mg.rotate(-facing+Math.PI);mg.fillStyle='#5fd3a8';mg.beginPath();mg.moveTo(0,-9);mg.lineTo(6,7);mg.lineTo(-6,7);mg.closePath();mg.fill();mg.restore();
+}
+// debuff badges under the player's feet (projected to the screen every frame)
+const feet=$('feet'), feetV=new THREE.Vector3();
+let lastFeet=null;
+function updateFeet(){
+  if(!run.debuffOn||burst.active){ feet.hidden=true; lastFeet=null; return; }
+  const act=ELEM_KEYS.filter(el=>hasDebuff(el,run.t)).sort((a,b)=>run.debuffs[a]-run.debuffs[b]);
+  const html=act.length?act.map(el=>`<div class="db" style="--c:${ELEM[el].css}"><i>${ELEM[el].name}</i>${Math.ceil(run.debuffs[el]-run.t)}</div>`).join(''):'<div class="db none">デバフなし</div>';
+  if(html!==lastFeet){ feet.innerHTML=html; lastFeet=html; }
+  camera.updateMatrixWorld(); feetV.set(player.position.x,0,player.position.z).project(camera);
+  if(feetV.z>1){ feet.hidden=true; return; }
+  feet.hidden=false;
+  const x=(feetV.x+1)/2*innerWidth, y=(1-feetV.y)/2*innerHeight;
+  feet.style.transform=`translate(${x.toFixed(1)}px,${(y+10).toFixed(1)}px) translateX(-50%)`;
+}
+let lastCasts=null;
+function updateHUD(){
+  const casts=[];
+  if(run.active){
+    if(run.t<run.castEnd) casts.push(['スリースターズ',run.t/run.castEnd]);
+    for(const r of run.rounds){ const c=r.cat; if(c&&!c.done&&run.t>=c.tS)
+      casts.push(['カタストロフ'+($('optAuraName').checked?(c.kind==='wind'?'（風：ドーナツ）':'（土：円）'):''),(run.t-c.tS)/Math.max(0.01,c.tR-c.tS)]); }
+  }
+  const ch=casts.map(([n,p])=>`<div class="cast"><b>${n}</b><i style="--p:${Math.min(100,p*100).toFixed(1)}%"></i></div>`).join('');
+  if(ch!==lastCasts){ $('casts').innerHTML=ch; lastCasts=ch; }
+  updateFeet();
+  const shown=run.rounds.filter(r=>run.t>=r.tA).length;
+  const d=Math.hypot(player.position.x,player.position.z);
+  $('info').textContent=(pad.connected?'パッド接続中　':(pad.blocked?'この環境ではパッドを読めません　':''))+(run.active?`塔 ${shown}/3　`:'')+`中心から ${d.toFixed(1)}y`+(run.fails.length&&$('optNofail').checked?`　ミス ${run.fails.length}`:'');
+}
+
+// ---------- collapsible windows ----------
+for(const d of document.querySelectorAll('details[id]')){
+  const v=lsGet('Fold:'+d.id,null); if(v!==null) d.open=!!v;
+  d.addEventListener('toggle',()=>lsSet('Fold:'+d.id,d.open));
+}
+// ---------- save slots (Save01-05) ----------
+const SLOT_N=5;
+function readSlots(){ const s=lsGet('Slots',null); if(Array.isArray(s)) return s.slice(0,SLOT_N).concat(Array(SLOT_N).fill(null)).slice(0,SLOT_N); return Array(SLOT_N).fill(null); }
+function snapshot(){
+  const opts={}; for(const id of OPT_IDS){const el=$(id); opts[id]=el.type==='checkbox'?el.checked:el.value;}
+  return {tune:{...tune},cam:{...camSet},opts,at:Date.now()};
+}
+function applySnapshot(s){
+  tune={...TUNE_DEFAULT}; for(const k of TUNE_IDS) if(typeof s.tune?.[k]==='number') tune[k]=s.tune[k];
+  lsSet('Tune2',tune); fillTune(); rebuildArena();
+  camSet={...CAM_DEFAULT}; for(const k in CAM_DEFAULT) if(typeof s.cam?.[k]==='number') camSet[k]=s.cam[k];
+  applyCam(); camHome(); showCam(); saveCam();
+  for(const id of OPT_IDS){ if(!(s.opts&&id in s.opts)) continue; const el=$(id); if(el.type==='checkbox') el.checked=!!s.opts[id]; else el.value=s.opts[id]; }
+  applyOpts();
+}
+let slotConfirm=-1, slotTimer=0;
+function slotNote(t){ $('slotMsg').textContent=t; }
+function renderSlots(){
+  const s=readSlots(), f=d=>{const x=new Date(d),p=n=>String(n).padStart(2,'0');return `${x.getMonth()+1}/${x.getDate()} ${p(x.getHours())}:${p(x.getMinutes())}`;};
+  $('slotList').innerHTML=s.map((v,i)=>{
+    const name='Save'+String(i+1).padStart(2,'0');
+    if(!v) return `<div class="slot"><button type="button" data-act="save" data-i="${i}">${name}</button><span>空き（押すと今の設定を保存）</span></div>`;
+    return `<div class="slot"><b>${name}</b><span>${f(v.at)}</span>`+
+      `<button type="button" data-act="load" data-i="${i}">読込</button>`+
+      `<button type="button" class="ghost" data-act="over" data-i="${i}">上書き</button>`+
+      `<button type="button" class="ghost${slotConfirm===i?' warn':''}" data-act="del" data-i="${i}">${slotConfirm===i?'本当に削除':'削除'}</button></div>`;
+  }).join('');
+}
+$('slotList').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; b.blur();
+  const i=+b.dataset.i, act=b.dataset.act, s=readSlots(), name='Save'+String(i+1).padStart(2,'0');
+  if(act!=='del'){ slotConfirm=-1; }
+  if(act==='save'||act==='over'){ s[i]=snapshot(); slotNote(lsSet('Slots',s)?`${name} に${act==='save'?'保存':'上書き'}しました。`:'このブラウザでは保存できませんでした。'); }
+  else if(act==='load'&&s[i]){ applySnapshot(s[i]); slotNote(`${name} を読み込みました。タイミングは次の開始から反映されます。`); }
+  else if(act==='del'){
+    if(slotConfirm===i){ s[i]=null; lsSet('Slots',s); slotConfirm=-1; slotNote(`${name} を削除しました。`); }
+    else { slotConfirm=i; clearTimeout(slotTimer); slotTimer=setTimeout(()=>{slotConfirm=-1;renderSlots();},3000); slotNote('もう一度押すと削除します。'); }
+  }
+  renderSlots();
+});
+renderSlots();
+
+// ---------- loop ----------
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+addEventListener('resize',resize); resize();
+let last=performance.now(), clock=0, fpsAcc=0, fpsN=0, fpsLast=performance.now();
+function frame(now){
+  const real=Math.min(0.25,(now-last)/1000), dt=Math.min(0.05,real); last=now; clock+=dt;
+  readPad(dt);
+  const moving=movePlayer(dt);
+  player.rotation.y=facing;
+  {const u=player.userData;
+   if(moving){ u.phase+=dt*camSet.pV*2.4; u.sw=Math.sin(u.phase)*0.65; }
+   else { u.sw=(u.sw||0)*Math.exp(-dt*12); u.phase=0; }
+   const sw=u.sw;
+   u.legs[0].rotation.x=sw; u.legs[1].rotation.x=-sw;
+   u.arms[0].rotation.x=-sw*0.8; u.arms[1].rotation.x=sw*0.8;
+   u.torso.position.y=moving?Math.abs(Math.sin(u.phase))*0.05:0;}
+  if(!run.active&&!burst.active&&run.fails.length===0) player.userData.mat.color.set(0xf5d142);
+  updateRun(real);
+  updateBurst(dt);
+  animAura(dt,clock);
+  boss.userData.body.rotation.y+=dt*0.4; boss.userData.body.position.y=Math.sin(clock*1.3)*0.3; boss.userData.halo.rotation.z+=dt*0.6;
+  const tx=player.position.x+Math.cos(cam.yaw)*camSet.cSide, ty=camSet.cH, tz=player.position.z-Math.sin(cam.yaw)*camSet.cSide, cp=Math.cos(cam.pitch);
+  camera.position.set(tx+Math.sin(cam.yaw)*cp*cam.dist, Math.max(0.3,ty+Math.sin(cam.pitch)*cam.dist), tz+Math.cos(cam.yaw)*cp*cam.dist);
+  camera.lookAt(tx,ty,tz);
+  if(shake>0.002 && $('optShake').checked){
+    const a=shake*0.35;
+    camera.position.x+=(Math.random()-.5)*a; camera.position.y+=(Math.random()-.5)*a; camera.position.z+=(Math.random()-.5)*a;
+  }
+  shake*=Math.exp(-real*14);
+  fpsAcc+=(now-fpsLast)/1000; fpsLast=now; fpsN++;
+  if(fpsAcc>=0.5){ if(!$('fps').hidden) $('fps').textContent=Math.round(fpsN/fpsAcc)+' FPS'; fpsAcc=0; fpsN=0; }
+  updateSlotVis(); updateCompass(); drawMini(); updateHUD();
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
