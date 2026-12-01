@@ -740,16 +740,20 @@ function startRun(){
   run.debuff=sel==='random'?pick(['fire','thunder','ice','none']):sel;
   run.castEnd=tune.tCast;
   const dblOrder=shuffle([...ELEM_KEYS]); // each element gets two towers in exactly one of the three rounds
+  // a spot that was lit in the previous round never lights again right away.
+  // Always possible: the doubled element changes every round, so each element keeps enough free spots.
+  let prevLit=new Set();
   run.rounds=timeline().map((tl,i)=>{
     const dbl=dblOrder[i]; // the element that gets two towers this round
-    const towers=[];
+    const towers=[], lit=new Set();
     for(const el of ELEM_KEYS){
-      const cand=shuffle(SLOTS.filter(s=>s.el===el));
+      const cand=shuffle(SLOTS.filter(s=>s.el===el&&!prevLit.has(s)));
       for(const s of cand.slice(0,el===dbl?2:1)){
         const [x,z]=slotXZ(s,tune.tRing); const g=makeTower(el); g.position.set(x,0,z);
-        towers.push({el,x,z,g});
+        towers.push({el,x,z,g,slot:SLOTS.indexOf(s)}); lit.add(s);
       }
     }
+    prevLit=lit;
     const cat=tl.cat?{kind:Math.random()<.5?'wind':'earth',tS:tl.cat.tS,tR:tl.cat.tR,done:false,hint:null}:null;
     return {num:i+1,tA:tl.tA,tR:tl.tR,towers,done:false,cat};
   });
